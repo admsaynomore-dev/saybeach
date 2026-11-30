@@ -136,7 +136,7 @@ function call(fn){var args=[].slice.call(arguments,1);
     .then(function(j){if(!j||!j.ok)throw new Error((j&&j.error)||'Error');return j.data});
 }
 function errMsg(e){var m=(e&&e.message)||String(e);return m.replace(/^Error:\s*/,'').replace(/^Exception:\s*/,'')}
-function render(html){$('app').innerHTML=html;window.scrollTo(0,0)}
+function render(html){S._nRender=(S._nRender||0)+1;$('app').innerHTML=html;window.scrollTo(0,0)}
 function loading(){render('<div class="loading"><span class="spin"></span></div>')}
 function store(k,v){try{if(v===undefined){return JSON.parse(localStorage.getItem(k)||'null')} if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
 function qrSrc(text,size){return 'https://quickchart.io/qr?size='+(size||320)+'&margin=2&text='+encodeURIComponent(text)}
@@ -176,11 +176,18 @@ function fileToB64(file){
  * VENTA PÚBLICA
  * ========================================================= */
 function venta(){
-  loading();
-  call('apiInicio').then(function(d){S.pub=d;$('brandName').textContent=d.app;
+  // Muestra al instante la última copia guardada en el teléfono y la actualiza por atrás
+  var cache=store('sb_inicio'),pintado=false,nR=0;
+  function pintar(d){S.pub=d;$('brandName').textContent=d.app;
     var slug=String(P.e||P.evento||'').toLowerCase(),ix=-1;
     if(slug) d.eventos.forEach(function(ev,i){if(ix<0&&(ev.slug===slug||ev.slug.indexOf(slug)===0||ev.id.toLowerCase()===slug))ix=i});
-    if(ix>=0) abrirEvento(ix); else listaEventos()}).catch(function(e){render('<div class="msg err">'+h(errMsg(e))+'</div>')});
+    if(ix>=0) abrirEvento(ix); else listaEventos(); pintado=true; nR=S._nRender}
+  if(cache&&cache.eventos) pintar(cache); else loading();
+  call('apiInicio').then(function(d){store('sb_inicio',d);
+    if(!pintado) return pintar(d);
+    if(JSON.stringify(d)===JSON.stringify(cache)) return;
+    if(S._nRender===nR&&!S.sel) pintar(d); else S.pub=d;
+  }).catch(function(e){if(!pintado)render('<div class="msg err">'+h(errMsg(e))+'</div>')});
 }
 function fechaLarga(ev){return (ev.dia?ev.dia+' ':'')+ev.fecha+(ev.hora?' · '+ev.hora+' hs':'')}
 function eventoHead(ev,full){
