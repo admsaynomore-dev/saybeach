@@ -164,6 +164,7 @@ function fileToB64(file){
   try{if(window.top!==window.self)window.top.postMessage({saybeach:'ok'},'*')}catch(e){} // avisa a la página pública que la app cargó
   ['dh_puerta','dh_admin','dh_dueno'].forEach(function(k){var a=store(k);if(a&&!a.tk)store(k,null)}); // sesiones viejas (guardaban el PIN)
   if(P.t){ if(store('dh_puerta')){ puerta(P.t); } else { verTicket(P.t); } return; }
+  if(P.g) return verGrupo(P.g);
   if(P.modo==='puerta') return puerta();
   if(P.modo==='admin') return admin();
   if(P.modo==='duenos') return duenos();
@@ -436,6 +437,41 @@ function formTransferir(){
       render('<div class="card center" style="margin-top:20px"><div style="font-size:46px">✅</div><h2>¡Transferida!</h2><p class="sm">La entrada ahora es de <b>'+h(r.nombre)+'</b>. Le mandamos el QR nuevo a <b>'+h(r.mail)+'</b>.</p><p class="mut xs">Si no le llega, que revise spam/promociones o lo busque en Mis entradas con su DNI y mail.</p><a class="btn" style="display:block;text-decoration:none" href="'+BASE+'" target="_top">Ir a eventos</a></div>');
     }).catch(function(e){b.disabled=false;b.textContent='Transferir';flash(m,'err',errMsg(e))});
   };
+}
+
+/* ---------- link grupal: varias entradas en un solo link ---------- */
+function verGrupo(g){
+  loading();
+  call('apiGrupo',g).then(function(d){
+    if(!d){render('<div class="msg err" style="margin-top:20px">Este link no existe.</div>');return}
+    var L=d.entradas,n=L.length;
+    var html='<div class="card center" style="margin-top:16px"><div class="mut xs">'+(d.gratis?'INVITACIONES':'ENTRADAS')+'</div><div style="font-weight:800;font-size:19px">'+h(d.evento)+'</div>'+
+      '<div class="mut sm">'+h(d.fecha)+(d.hora?' · '+h(d.hora)+' hs':'')+(d.lugar?' · '+h(d.lugar):'')+'</div>'+
+      '<div style="margin-top:10px;font-weight:800">'+n+' '+(n===1?'entrada':'entradas')+' · '+h(d.tipo)+'</div>'+
+      '<div class="mut sm" style="margin-top:4px">'+(d.directa?'Cada QR es una entrada para una persona. Mostralo en la puerta, no hace falta cargar datos. Si van separados, compartile a cada uno su QR (captura o el link de abajo).':'Cada persona tiene que completar sus datos en su entrada (tocá "Completar datos").')+'</div></div>';
+    L.forEach(function(e,i){
+      var st={VALIDA:'Válida',USADA:'Ya ingresó',ANULADA:'Anulada'}[e.estado]||e.estado;
+      var pedir=e.sinDatos&&!d.directa&&e.estado==='VALIDA';
+      html+='<div class="card center"><div class="mut xs">'+(d.gratis?'🎁 INVITACIÓN':'ENTRADA')+' '+(i+1)+' de '+n+'</div><div style="font-weight:800;margin-top:4px">'+h(e.tipo)+'</div>'+
+        (pedir?'<a class="btn" style="display:block;text-decoration:none;margin-top:10px" href="'+ticketUrl(e.codigo)+'" target="_top">Completar datos</a>':
+         '<div style="margin:12px 0"><div class="qrbox"'+(e.estado!=='VALIDA'?' style="opacity:.25"':'')+'><img src="'+qrSrc(ticketUrl(e.codigo),420)+'" alt="QR"></div></div>'+
+         (e.nombre?'<div style="font-weight:800">'+h(e.nombre)+'</div>':''))+
+        '<div class="code">'+h(e.codigo)+'</div><div style="margin-top:8px"><span class="pill p-'+h(e.estado)+'">'+h(st)+'</span></div>'+
+        '<div style="margin-top:8px"><a class="xs" href="'+ticketUrl(e.codigo)+'" target="_top">Abrir esta entrada sola</a></div></div>';
+    });
+    html+='<p class="center xs mut">Tip: sacale captura a cada QR por si en la puerta no hay señal.</p>';
+    render(html);
+  }).catch(function(e){render('<div class="msg err">'+h(errMsg(e))+'</div>')});
+}
+/** Arma la lista de "links grupales" (una orden = un link con todas sus entradas) */
+function gruposHtml(L,ev){
+  var g={},orden=[];
+  L.forEach(function(e){if(!e.grupo||e.estado==='ANULADA')return;if(!g[e.orden]){g[e.orden]={link:e.grupo,tipo:e.tipo,evento:e.evento,directa:e.directa,gratis:e.gratis,n:0,libres:0};orden.push(e.orden)}g[e.orden].n++;if(e.estado==='SIN DATOS'||e.estado==='LISTA')g[e.orden].libres++});
+  var lst=orden.reverse().map(function(k){return g[k]}).filter(function(x){return x.n>1});
+  if(!lst.length)return '';
+  return '<div style="margin:8px 0 12px"><div class="mut xs" style="margin-bottom:4px"><b>📦 En 1 solo link</b> (todas las entradas de cada tanda que generaste, para mandarle a una sola persona):</div>'+lst.map(function(x){
+    var txt='¡Te '+(x.gratis?'regalo':'paso')+' '+x.n+' '+(x.gratis?'invitaciones':'entradas')+' para '+x.evento+'! En este link están las '+x.n+' (una para cada uno)'+(x.directa?', se muestran en la puerta y no hace falta cargar datos':'')+': '+x.link;
+    return '<div class="row between wrapf" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="sm">'+x.n+' × '+h(x.tipo)+(x.libres<x.n?' <span class="mut xs">('+(x.n-x.libres)+' ya usadas/activadas)</span>':'')+'</span><span class="row"><a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent(txt)+'">WhatsApp 1 link</a><button class="btn sm sec" onclick="copy(\''+h(x.link)+'\',this)">Copiar link</button></span></div>'}).join('')+'</div>';
 }
 
 function verTicket(code){
@@ -812,6 +848,7 @@ function pintarRrDet(i,d,recien){
     var txt=txtLinksTipo('Entradas para '+L[0].evento+':'+(libres.some(function(e){return e.directa})?' (las directas no piden datos: el link es el QR para la puerta)':''),libres);
     S['rrtxt_'+i+'_'+k]=txt;
     html+='<div style="margin-bottom:12px"><b>'+h(L[0].evento)+'</b><div class="mut xs">'+L.length+' asignadas · '+(cnt('LISTA')?cnt('LISTA')+' directas listas · ':'')+cnt('SIN DATOS')+' sin activar · '+cnt('CON DATOS')+' con datos · <b>'+cnt('ENTRÓ')+' entraron</b></div>'+
+     gruposHtml(L)+
      (cnt('SIN DATOS')?'<div style="margin:6px 0"><button class="btn sm sec" onclick="pasarDirectas('+i+',this)">⚡ Pasar todas a directas (solo QR, sin cargar datos)</button></div>':'')+
      (libres.length?'<div class="row wrapf" style="margin:6px 0"><button class="btn sm" id="cp_'+i+'_'+k+'">Copiar links sin usar ('+libres.length+')</button>'+
       (r.telefono?'<a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/54'+String(r.telefono).replace(/\D/g,'').replace(/^54/,'')+'?text='+encodeURIComponent(txt)+'">Mandar al RRPP por WhatsApp</a>':'')+'</div>':'')+
@@ -895,6 +932,7 @@ function pintarRegalos(d,recien){
   var txt=txtLinksTipo('¡Te regalo una invitación para '+evN+'! '+(nD===libres.length?'Abrí el link y mostrá el QR en la puerta, no hace falta cargar datos:':(nD?'Abrí el link: las directas ya son tu QR para la puerta; las demás te piden completar tus datos:':'Abrí el link y completá tus datos:')),libres);
   html+='<h3>Mis invitaciones</h3><div class="card">'+(recien?'<div class="msg ok">Invitaciones generadas ✔ Mandá los links.</div>':'')+
    (L.length?'<div class="mut xs" style="margin-bottom:8px">'+L.length+' regaladas · '+L.filter(function(e){return e.estado==='LISTA'}).length+' directas listas · '+L.filter(function(e){return e.estado==='SIN DATOS'}).length+' sin activar · '+L.filter(function(e){return e.estado==='CON DATOS'}).length+' con datos · <b>'+L.filter(function(e){return e.estado==='ENTRÓ'}).length+' entraron</b></div>'+
+    gruposHtml(L)+
     (libres.length?'<div class="row wrapf" style="margin-bottom:10px"><a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent(txt)+'">Mandar links sin usar por WhatsApp ('+libres.length+')</a><button class="btn sm sec" id="bRgCp">Copiar links</button></div>':'')+
     '<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table><tr><th>Invitación</th><th>Estado</th><th>Persona</th><th></th></tr>'+L.map(function(e){
       return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+h(e.evento)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE'))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
