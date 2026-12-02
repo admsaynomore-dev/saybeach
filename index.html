@@ -783,9 +783,10 @@ function asigForm(i){
    '<div class="grid2"><div><label>Tipo</label><select id="as_t'+i+'">'+ev.tipos.map(function(t){return '<option value="'+h(t.id)+'">'+h(t.tipo)+' · '+money(t.precio)+'</option>'}).join('')+'</select></div>'+
    '<div><label>Cantidad</label><input id="as_c'+i+'" inputmode="numeric" value="10"></div></div>'+
    '<label>¿Pagas o sin costo?</label><select id="as_g'+i+'"><option value="NO">Pagas (las cobra el RRPP)</option><option value="SI">Invitaciones (sin costo)</option></select>'+
+   '<label>¿Cómo la usa la persona?</label><select id="as_d'+i+'"><option value="SI">Directa · sin datos, solo muestra el QR (más fácil)</option><option value="NO">Con datos · carga nombre y DNI</option></select>'+
    '<div id="as_m'+i+'"></div><button class="btn" id="as_b'+i+'">Asignar</button></div>';
   $('as_b'+i).onclick=function(){var b=this,r=S.ad.rrpp[i];b.disabled=true;b.innerHTML='<span class="spin"></span>';
-    call('apiAsignarRrpp',S.a,{rrpp:r.codigo,tipoId:$('as_t'+i).value,cantidad:$('as_c'+i).value,gratis:$('as_g'+i).value}).then(function(d){pintarRrDet(i,d,true)})
+    call('apiAsignarRrpp',S.a,{rrpp:r.codigo,tipoId:$('as_t'+i).value,cantidad:$('as_c'+i).value,gratis:$('as_g'+i).value,directa:$('as_d'+i).value==='SI'}).then(function(d){pintarRrDet(i,d,true)})
     .catch(function(e){b.disabled=false;b.textContent='Asignar';flash($('as_m'+i),'err',errMsg(e))})};
 }
 function rrDet(i){$('rr_'+i).innerHTML='<div class="loading" style="padding:10px"><span class="spin"></span></div>';
@@ -798,6 +799,9 @@ function txtLinksTipo(titulo,libres){
     return '\n\n'+ic+' *'+nom+' · '+cl.toUpperCase()+'* ('+g.L.length+')\n'+g.L.map(function(e,j){return (j+1)+') '+ic+' '+nom+' ('+cl+'): '+e.link}).join('\n');
   }).join('');
 }
+function pasarDirectas(i,btn){var r=S.ad.rrpp[i];if(!confirm('¿Pasar las entradas de '+(r.nombre||r.codigo)+' a directas? Los links siguen siendo los mismos, pero ya no piden datos: cada link es el QR para entrar.'))return;
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  call('apiDirectasRrpp',S.a,r.codigo).then(function(d){pintarRrDet(i,d)}).catch(function(e){btn.disabled=false;alert(errMsg(e))})}
 function pintarRrDet(i,d,recien){
   var r=S.ad.rrpp[i],evs={};d.entradas.forEach(function(e){(evs[e.eventoId]=evs[e.eventoId]||[]).push(e)});
   var html='<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">'+(recien?'<div class="msg ok">Entradas asignadas ✔</div>':'');
@@ -805,13 +809,14 @@ function pintarRrDet(i,d,recien){
   Object.keys(evs).forEach(function(k){
     var L=evs[k],libres=L.filter(function(e){return e.estado==='SIN DATOS'||e.estado==='LISTA'});
     var cnt=function(st){return L.filter(function(e){return e.estado===st}).length};
-    var txt=txtLinksTipo('Entradas para '+L[0].evento+':',libres);
+    var txt=txtLinksTipo('Entradas para '+L[0].evento+':'+(libres.some(function(e){return e.directa})?' (las directas no piden datos: el link es el QR para la puerta)':''),libres);
     S['rrtxt_'+i+'_'+k]=txt;
-    html+='<div style="margin-bottom:12px"><b>'+h(L[0].evento)+'</b><div class="mut xs">'+L.length+' asignadas · '+cnt('SIN DATOS')+' sin activar · '+cnt('CON DATOS')+' con datos · <b>'+cnt('ENTRÓ')+' entraron</b></div>'+
+    html+='<div style="margin-bottom:12px"><b>'+h(L[0].evento)+'</b><div class="mut xs">'+L.length+' asignadas · '+(cnt('LISTA')?cnt('LISTA')+' directas listas · ':'')+cnt('SIN DATOS')+' sin activar · '+cnt('CON DATOS')+' con datos · <b>'+cnt('ENTRÓ')+' entraron</b></div>'+
+     (cnt('SIN DATOS')?'<div style="margin:6px 0"><button class="btn sm sec" onclick="pasarDirectas('+i+',this)">⚡ Pasar todas a directas (solo QR, sin cargar datos)</button></div>':'')+
      (libres.length?'<div class="row wrapf" style="margin:6px 0"><button class="btn sm" id="cp_'+i+'_'+k+'">Copiar links sin usar ('+libres.length+')</button>'+
       (r.telefono?'<a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/54'+String(r.telefono).replace(/\D/g,'').replace(/^54/,'')+'?text='+encodeURIComponent(txt)+'">Mandar al RRPP por WhatsApp</a>':'')+'</div>':'')+
      '<div style="overflow-x:auto;max-height:320px;overflow-y:auto"><table><tr><th>Entrada</th><th>Estado</th><th>Persona</th><th></th></tr>'+L.map(function(e){
-       return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+(e.gratis?'Invitación':'Paga')+' · '+h(e.codigo)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='ANULADA'?'RECHAZADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE')))+'">'+h(e.estado)+'</span></td>'+
+       return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+(e.gratis?'Invitación':'Paga')+' · '+h(e.codigo)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='ANULADA'?'RECHAZADA':(e.estado==='CON DATOS'||e.estado==='LISTA'?'USADA':'PENDIENTE')))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
         '<td class="sm">'+h(e.nombre||'—')+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+(e.ingreso?' · '+h(e.ingreso):'')+'</div>':'')+'</td><td>'+(e.link?'<button class="btn sm sec" onclick="copy(\''+h(e.link)+'\',this)">Link</button>':'<span class="mut xs">transferida</span>')+'</td></tr>'}).join('')+'</table></div></div>';
   });
   $('rr_'+i).innerHTML=html+'</div>';
