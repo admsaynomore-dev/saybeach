@@ -443,14 +443,14 @@ function verTicket(code){
   call('apiTicket',code).then(function(t){
     if(!t){render('<div class="msg err" style="margin-top:20px">Esta entrada no existe.</div>');return}
     if(t.transferida){render('<div class="card center" style="margin-top:20px"><div style="font-size:46px">↪️</div><h2>Entrada transferida</h2><p class="sm">Esta entrada se transfirió a otra persona y este QR ya no sirve. A quien la recibió le llegó el QR nuevo por mail.</p><a class="btn" style="display:block;text-decoration:none" href="'+BASE+'?modo=mis" target="_top">Mis entradas</a></div>');return}
-    if(t.sinDatos&&t.estado==='VALIDA') return formActivar(t);
+    if(t.sinDatos&&t.estado==='VALIDA'&&!t.directa) return formActivar(t);
     S.tk=t;
     var st={VALIDA:'Válida · mostrala en la puerta',USADA:'Ya ingresó '+(t.ingreso||''),ANULADA:'Entrada anulada'}[t.estado]||t.estado;
     render('<div class="card center" style="margin-top:16px"><div class="mut xs">'+(t.gratis?'INVITACIÓN':'ENTRADA')+'</div><div style="font-weight:800;font-size:19px">'+h(t.evento)+'</div>'+
      '<div class="mut sm">'+h(t.fecha)+(t.hora?' · '+h(t.hora)+' hs':'')+(t.lugar?' · '+h(t.lugar):'')+'</div>'+
      '<div style="margin:16px 0"><div class="qrbox"'+(t.estado!=='VALIDA'?' style="opacity:.25"':'')+'><img src="'+qrSrc(ticketUrl(t.codigo),500)+'" alt="QR"></div></div>'+
      (t.gratis?'<div style="font-weight:900;letter-spacing:2px;color:var(--yel);margin-bottom:6px">🎁 INVITACIÓN</div>':'')+
-     '<div class="code">'+h(t.codigo)+'</div><div style="font-weight:800;font-size:18px;margin-top:10px">'+h(t.nombre)+'</div><div class="mut sm">DNI '+h(t.dni)+' · '+h(t.tipo)+'</div>'+
+     '<div class="code">'+h(t.codigo)+'</div>'+(t.sinDatos&&t.directa?'<div style="font-weight:800;font-size:18px;margin-top:10px">'+h(t.tipo)+'</div><div class="mut sm">'+h(t.de||'Invitación')+' · no hace falta cargar datos: mostrá este QR en la puerta</div>':'<div style="font-weight:800;font-size:18px;margin-top:10px">'+h(t.nombre)+'</div><div class="mut sm">DNI '+h(t.dni)+' · '+h(t.tipo)+'</div>')+
      '<div style="margin-top:12px"><span class="pill p-'+h(t.estado)+'">'+h(st)+'</span></div>'+(t.recibida?'<div class="mut xs" style="margin-top:8px">Recibida por transferencia</div>':'')+'</div>'+
      '<p class="center xs mut">Tip: sacale captura a esta pantalla por si en la puerta no hay señal.</p>'+
      (t.transferible?'<button class="btn sec" onclick="formTransferir()">↪️ Transferir '+(t.gratis?'invitación':'entrada')+' a otra persona</button>':'')+
@@ -534,8 +534,8 @@ function pintarRes(r){
   else if(!r.encontrada){html='<div class="res bad"><div class="big">✖ NO EXISTE</div><div class="sm">Código '+h(r.codigo)+'</div></div>'}
   else{
     var otroEv=r.eventoId!==S.pev;
-    var datos=(r.gratis?'<div style="font-weight:900;letter-spacing:2px">🎁 INVITACIÓN</div>':'')+(r.recibida?'<div class="xs">↪️ recibida por transferencia</div>':'')+'<div class="who">'+h(r.nombre||'(sin datos)')+'</div><div>DNI <b>'+h(r.dni||'—')+'</b> · '+h(r.tipo)+'</div><div class="sm mut">'+h(r.evento)+(r.rrpp?' · RRPP '+h(r.rrpp):'')+'</div>';
-    if(r.estado==='VALIDA'&&!otroEv&&r.sinDatos) html='<div class="res ok"><div class="big">✔ VÁLIDA</div>'+datos+
+    var datos=(r.gratis?'<div style="font-weight:900;letter-spacing:2px">🎁 INVITACIÓN</div>':'')+(r.recibida?'<div class="xs">↪️ recibida por transferencia</div>':'')+'<div class="who">'+h(r.nombre||(r.directa?'Invitación directa (sin datos)':'(sin datos)'))+'</div><div>DNI <b>'+h(r.dni||'—')+'</b> · '+h(r.tipo)+'</div><div class="sm mut">'+h(r.evento)+(r.rrpp?' · RRPP '+h(r.rrpp):'')+'</div>';
+    if(r.estado==='VALIDA'&&!otroEv&&r.sinDatos&&!r.directa) html='<div class="res ok"><div class="big">✔ VÁLIDA</div>'+datos+
       '<div class="sm" style="margin-top:8px">Entrada de RRPP sin datos: cargá los de la persona.</div>'+
       '<input id="pn" placeholder="Nombre y apellido" style="margin-top:8px"><input id="pd" placeholder="DNI" inputmode="numeric" maxlength="9" style="margin-top:6px"><input id="pt" placeholder="Celular (opcional)" inputmode="tel" style="margin-top:6px">'+
       '<button class="btn" style="margin-top:12px;background:#fff;color:#0e4d27;font-size:18px" onclick="ingresar(\''+h(r.codigo)+'\',this,1)">REGISTRAR Y DAR INGRESO</button></div>';
@@ -792,9 +792,9 @@ function rrDet(i){$('rr_'+i).innerHTML='<div class="loading" style="padding:10px
   call('apiRrppDetalle',S.a,S.ad.rrpp[i].codigo).then(function(d){pintarRrDet(i,d)}).catch(function(e){flash($('rr_'+i),'err',errMsg(e))})}
 function txtLinksTipo(titulo,libres){
   var grupos=[],idx={};
-  libres.forEach(function(e){var k=e.tipo+'|'+(e.gratis?1:0);if(idx[k]===undefined){idx[k]=grupos.length;grupos.push({tipo:e.tipo,gratis:e.gratis,L:[]})}grupos[idx[k]].L.push(e)});
+  libres.forEach(function(e){var k=e.tipo+'|'+(e.gratis?1:0)+'|'+(e.directa?1:0);if(idx[k]===undefined){idx[k]=grupos.length;grupos.push({tipo:e.tipo,gratis:e.gratis,directa:e.directa,L:[]})}grupos[idx[k]].L.push(e)});
   return titulo+grupos.map(function(g){
-    var vip=/vip/i.test(g.tipo),mesa=/mesa/i.test(g.tipo),ic=vip?'⭐':(mesa?'🍾':'🎟️'),nom=String(g.tipo).toUpperCase(),cl=g.gratis?'invitación':'paga';
+    var vip=/vip/i.test(g.tipo),mesa=/mesa/i.test(g.tipo),ic=vip?'⭐':(mesa?'🍾':'🎟️'),nom=String(g.tipo).toUpperCase(),cl=(g.gratis?'invitación':'paga')+(g.directa?' directa':'');
     return '\n\n'+ic+' *'+nom+' · '+cl.toUpperCase()+'* ('+g.L.length+')\n'+g.L.map(function(e,j){return (j+1)+') '+ic+' '+nom+' ('+cl+'): '+e.link}).join('\n');
   }).join('');
 }
@@ -803,7 +803,7 @@ function pintarRrDet(i,d,recien){
   var html='<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">'+(recien?'<div class="msg ok">Entradas asignadas ✔</div>':'');
   if(!d.entradas.length) html+='<div class="mut">Todavía no tiene entradas asignadas.</div>';
   Object.keys(evs).forEach(function(k){
-    var L=evs[k],libres=L.filter(function(e){return e.estado==='SIN DATOS'});
+    var L=evs[k],libres=L.filter(function(e){return e.estado==='SIN DATOS'||e.estado==='LISTA'});
     var cnt=function(st){return L.filter(function(e){return e.estado===st}).length};
     var txt=txtLinksTipo('Entradas para '+L[0].evento+':',libres);
     S['rrtxt_'+i+'_'+k]=txt;
@@ -878,20 +878,22 @@ function regalos(){
 function pintarRegalos(d,recien){
   S.rg=d;var evs=d.eventos;
   var html='<p><a href="#" onclick="duenos();return false">← Volver al control</a></p><h2>🎁 Regalar invitaciones</h2>'+
-   '<div class="mut sm">Cada dueño puede regalar hasta <b>'+((d.eventos[0]||{}).topes||{comunes:{tope:100}}).comunes.tope+' comunes</b> y <b>'+((d.eventos[0]||{}).topes||{vip:{tope:25}}).vip.tope+' VIP</b> por evento. Generás invitaciones sin costo. Te quedan los links para mandar por WhatsApp: cada persona completa sus datos con su link (o en la puerta) y le llega el QR. En las estadísticas figuran a tu nombre.</div>';
+   '<div class="mut sm">Cada dueño puede regalar hasta <b>'+((d.eventos[0]||{}).topes||{comunes:{tope:100}}).comunes.tope+' comunes</b> y <b>'+((d.eventos[0]||{}).topes||{vip:{tope:25}}).vip.tope+' VIP</b> por evento. Generás invitaciones sin costo y te quedan los links para mandar por WhatsApp. <b>Directa</b>: el link ya es el QR, la persona solo lo muestra en la puerta (no carga nada). <b>Con datos</b>: la persona carga nombre y DNI con su link (o en la puerta) y le llega el QR por mail. En las estadísticas figuran a tu nombre.</div>';
   if(!evs.length) html+='<div class="card mut" style="margin-top:12px">No hay eventos a la venta.</div>';
   else html+='<div class="card" style="margin-top:12px"><label>Evento</label><select id="rg_e">'+evs.map(function(e,i){return '<option value="'+i+'">'+h(e.nombre)+' · '+h(e.fecha)+'</option>'}).join('')+'</select>'+
    '<div id="rg_tope" class="kpis" style="margin:8px 0"></div>'+
    '<label>Tipo de entrada</label><select id="rg_t"></select><label>Cantidad</label><input id="rg_c" inputmode="numeric" value="1">'+
+   '<label>¿Cómo la usa la persona?</label><select id="rg_d"><option value="SI">Directa · sin datos, solo muestra el QR (más fácil)</option><option value="NO">Con datos · carga nombre y DNI</option></select>'+
    '<div id="rgmsg"></div><button class="btn" id="bRg">Generar invitaciones</button></div>';
-  var L=d.regalos.filter(function(e){return e.estado!=='ANULADA'}),libres=L.filter(function(e){return e.estado==='SIN DATOS'&&e.link});
-  var txt=txtLinksTipo('¡Te regalo una invitación para '+(L[0]?L[0].evento:'')+'! Abrí el link y completá tus datos:',libres);
+  var L=d.regalos.filter(function(e){return e.estado!=='ANULADA'}),libres=L.filter(function(e){return (e.estado==='SIN DATOS'||e.estado==='LISTA')&&e.link});
+  var nD=libres.filter(function(e){return e.directa}).length,evN=(L[0]?L[0].evento:'');
+  var txt=txtLinksTipo('¡Te regalo una invitación para '+evN+'! '+(nD===libres.length?'Abrí el link y mostrá el QR en la puerta, no hace falta cargar datos:':(nD?'Abrí el link: las directas ya son tu QR para la puerta; las demás te piden completar tus datos:':'Abrí el link y completá tus datos:')),libres);
   html+='<h3>Mis invitaciones</h3><div class="card">'+(recien?'<div class="msg ok">Invitaciones generadas ✔ Mandá los links.</div>':'')+
-   (L.length?'<div class="mut xs" style="margin-bottom:8px">'+L.length+' regaladas · '+L.filter(function(e){return e.estado==='SIN DATOS'}).length+' sin activar · '+L.filter(function(e){return e.estado==='CON DATOS'}).length+' con datos · <b>'+L.filter(function(e){return e.estado==='ENTRÓ'}).length+' entraron</b></div>'+
+   (L.length?'<div class="mut xs" style="margin-bottom:8px">'+L.length+' regaladas · '+L.filter(function(e){return e.estado==='LISTA'}).length+' directas listas · '+L.filter(function(e){return e.estado==='SIN DATOS'}).length+' sin activar · '+L.filter(function(e){return e.estado==='CON DATOS'}).length+' con datos · <b>'+L.filter(function(e){return e.estado==='ENTRÓ'}).length+' entraron</b></div>'+
     (libres.length?'<div class="row wrapf" style="margin-bottom:10px"><a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent(txt)+'">Mandar links sin usar por WhatsApp ('+libres.length+')</a><button class="btn sm sec" id="bRgCp">Copiar links</button></div>':'')+
     '<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table><tr><th>Invitación</th><th>Estado</th><th>Persona</th><th></th></tr>'+L.map(function(e){
-      return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+h(e.evento)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE'))+'">'+h(e.estado)+'</span></td>'+
-       '<td class="sm">'+h(e.nombre||'—')+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+'</div>':'')+'</td><td>'+(e.link&&e.estado==='SIN DATOS'?'<a class="btn sm sec" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent('¡Te regalo una invitación para '+e.evento+'! Abrí el link y completá tus datos: '+e.link)+'">WhatsApp</a>':'')+'</td></tr>'}).join('')+'</table></div>'
+      return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+h(e.evento)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE'))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
+       '<td class="sm">'+h(e.nombre||(e.directa?'(sin datos)':'—'))+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+'</div>':'')+'</td><td>'+(e.link&&(e.estado==='SIN DATOS'||e.estado==='LISTA')?'<a class="btn sm sec" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent('¡Te regalo una invitación para '+e.evento+'! '+(e.directa?'Mostrá este QR en la puerta (no hace falta cargar datos): ':'Abrí el link y completá tus datos: ')+e.link)+'">WhatsApp</a>':'')+'</td></tr>'}).join('')+'</table></div>'
    :'<div class="mut">Todavía no regalaste invitaciones.</div>')+'</div>';
   render(html);
   var b=$('bRgCp');if(b)b.onclick=function(){copy(txt,this)};
@@ -905,9 +907,9 @@ function pintarRegalos(d,recien){
     var c=parseInt($('rg_c').value,10),m=$('rgmsg'),ev=evs[+$('rg_e').value],t=ev.tipos.filter(function(x){return x.id===$('rg_t').value})[0]||{},tp=t.vip?ev.topes.vip:ev.topes.comunes;
     if(!(c>=1))return flash(m,'err','Poné una cantidad.');
     if(c*(t.personas||1)>tp.quedan)return flash(m,'err','Te quedan '+tp.quedan+' invitaciones '+(t.vip?'VIP':'comunes')+' para este evento (tope '+tp.tope+').');
-    var t=$('rg_t').options[$('rg_t').selectedIndex].text;if(!confirm('¿Generar '+c+' invitación(es) de '+t+'?'))return;
+    var t=$('rg_t').options[$('rg_t').selectedIndex].text;var dir=$('rg_d').value==='SI';if(!confirm('¿Generar '+c+' invitación(es) '+(dir?'DIRECTAS (sin datos)':'con datos')+' de '+t+'?'))return;
     var bt=this;bt.disabled=true;bt.innerHTML='<span class="spin"></span>';
-    call('apiRegalarDueno',S.a,{tipoId:$('rg_t').value,cantidad:c}).then(function(d){pintarRegalos(d,true)}).catch(function(e){bt.disabled=false;bt.textContent='Generar invitaciones';flash(m,'err',errMsg(e))});
+    call('apiRegalarDueno',S.a,{tipoId:$('rg_t').value,cantidad:c,directa:dir}).then(function(d){pintarRegalos(d,true)}).catch(function(e){bt.disabled=false;bt.textContent='Generar invitaciones';flash(m,'err',errMsg(e))});
   };
 }
 
