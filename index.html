@@ -475,9 +475,23 @@ function rgEnviar(modo,btn){
     txt=n===1?'¡Te regalo una invitación para '+ev+'! '+(dir?'Mostrá este QR en la puerta (no hace falta cargar datos): ':'Abrí el link y completá tus datos: ')+link
       :'¡Te regalo '+n+' invitaciones para '+ev+'! En este link están las '+n+' (una para cada uno)'+(dir?', se muestran en la puerta y no hace falta cargar datos':'')+': '+link}
   else txt=txtLinksTipo('¡Te regalo '+n+' invitaciones para '+ev+'! '+(dir?'Cada link es un QR para la puerta, no hace falta cargar datos:':'Abrí cada link y completá los datos:'),L);
+  rgAuto(L.map(function(e){return e.codigo}));
   if(modo===2)return copy(txt,btn);
   window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
 }
+/* marca de "ya la pasé por WhatsApp" (con fecha y hora) */
+function rgEnvBtn(e){if(e.estado==='ANULADA')return '';
+  return '<div style="margin-top:4px"><button class="btn sm '+(e.enviada?'ok':'sec')+'" data-env="'+h(e.codigo)+'" onclick="rgToggleEnv(\''+h(e.codigo)+'\')" style="font-size:11px;padding:4px 8px">'+(e.enviada?'✅ Pasada · '+h(e.enviada):'☐ ¿La pasaste? Tocá')+'</button></div>'}
+function rgPintaEnv(cods){cods.forEach(function(c){var e=S.rgAll[c],b=document.querySelector('[data-env="'+c+'"]');if(!e||!b)return;b.className='btn sm '+(e.enviada?'ok':'sec');b.innerHTML=e.enviada?'✅ Pasada · '+h(e.enviada):'☐ ¿La pasaste? Tocá'});
+  var all=Object.keys(S.rgAll).map(function(k){return S.rgAll[k]}),n=all.filter(function(e){return e.enviada}).length;
+  if($('rgEnvN'))$('rgEnvN').textContent=n;if($('rgNoEnvN'))$('rgNoEnvN').textContent=all.length-n}
+function rgMarcarEnv(cods,val){
+  var ahora=new Date(),f=('0'+ahora.getDate()).slice(-2)+'/'+('0'+(ahora.getMonth()+1)).slice(-2)+' '+('0'+ahora.getHours()).slice(-2)+':'+('0'+ahora.getMinutes()).slice(-2);
+  var prev={};cods.forEach(function(c){var e=S.rgAll[c];if(e){prev[c]=e.enviada;e.enviada=val?f:''}});rgPintaEnv(cods);
+  call('apiMarcarEnviadas',S.a,cods,!!val).then(function(r){if(r&&val)cods.forEach(function(c){if(S.rgAll[c])S.rgAll[c].enviada=r.enviada});rgPintaEnv(cods)})
+   .catch(function(e){cods.forEach(function(c){if(S.rgAll[c])S.rgAll[c].enviada=prev[c]});rgPintaEnv(cods);alert('No se pudo guardar: '+errMsg(e))})}
+function rgToggleEnv(c){var e=S.rgAll[c];if(!e)return;if(e.enviada&&!confirm('¿Desmarcar? Va a quedar como NO pasada.'))return;rgMarcarEnv([c],!e.enviada)}
+function rgAuto(cods){cods=cods.filter(function(c){return S.rgAll[c]&&!S.rgAll[c].enviada});if(cods.length)rgMarcarEnv(cods,true)}
 /* ---------- link con varias entradas elegidas (?c=COD1.COD2...) ---------- */
 function verVarios(lista){
   var cods=String(lista||'').toUpperCase().split(/[.,\s]+/).filter(function(c){return /^[A-Z0-9]{6,16}$/.test(c)}).slice(0,30);
@@ -967,10 +981,10 @@ function pintarRegalos(d,recien){
    '<div id="rgmsg"></div><button class="btn" id="bRg">Generar invitaciones</button></div>';
   var L=d.regalos.filter(function(e){return e.estado!=='ANULADA'}),libres=L.filter(function(e){return (e.estado==='SIN DATOS'||e.estado==='LISTA')&&e.link});
   var nD=libres.filter(function(e){return e.directa}).length,evN=(L[0]?L[0].evento:'');
-  var nuevaOrden=L.length?L[L.length-1].orden:'';S.rgMap={};libres.forEach(function(e){S.rgMap[e.codigo]=e});
+  var nuevaOrden=L.length?L[L.length-1].orden:'';S.rgMap={};S.rgAll={};libres.forEach(function(e){S.rgMap[e.codigo]=e});L.forEach(function(e){S.rgAll[e.codigo]=e});
   var txt=txtLinksTipo('¡Te regalo una invitación para '+evN+'! '+(nD===libres.length?'Abrí el link y mostrá el QR en la puerta, no hace falta cargar datos:':(nD?'Abrí el link: las directas ya son tu QR para la puerta; las demás te piden completar tus datos:':'Abrí el link y completá tus datos:')),libres);
   html+='<h3>Mis invitaciones</h3><div class="card">'+(recien?'<div class="msg ok">Invitaciones generadas ✔ Mandá los links.</div>':'')+
-   (L.length?'<div class="mut xs" style="margin-bottom:8px">'+L.length+' regaladas · '+L.filter(function(e){return e.estado==='LISTA'}).length+' directas listas · '+L.filter(function(e){return e.estado==='SIN DATOS'}).length+' sin activar · '+L.filter(function(e){return e.estado==='CON DATOS'}).length+' con datos · <b>'+L.filter(function(e){return e.estado==='ENTRÓ'}).length+' entraron</b></div>'+
+   (L.length?'<div class="mut xs" style="margin-bottom:8px">'+L.length+' regaladas · '+L.filter(function(e){return e.estado==='LISTA'}).length+' directas listas · '+L.filter(function(e){return e.estado==='SIN DATOS'}).length+' sin activar · '+L.filter(function(e){return e.estado==='CON DATOS'}).length+' con datos · <b>'+L.filter(function(e){return e.estado==='ENTRÓ'}).length+' entraron</b><br>📲 <b id="rgEnvN">'+L.filter(function(e){return e.enviada}).length+'</b> pasadas por WhatsApp · <span id="rgNoEnvN">'+L.filter(function(e){return !e.enviada}).length+'</span> sin pasar</div>'+
     gruposHtml(L)+
     (libres.length?'<div class="card" style="margin:0 0 10px;padding:10px"><div class="sm"><b>✅ Elegí cuáles mandar:</b> marcá las casillas de la tabla y después tocá un botón.</div>'+
       '<div class="row wrapf" style="margin-top:8px"><button class="btn sm sec" onclick="rgMarcar(1)">Marcar todas</button><button class="btn sm sec" onclick="rgMarcar(0)">Ninguna</button></div>'+
@@ -978,8 +992,8 @@ function pintarRegalos(d,recien){
       '<div class="mut xs" id="rgN" style="margin-top:6px">0 marcadas</div></div>':'')+
     '<div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table><tr><th></th><th>Invitación</th><th>Estado</th><th>Persona</th><th></th></tr>'+L.map(function(e){
       var lib=e.link&&(e.estado==='SIN DATOS'||e.estado==='LISTA');
-      return '<tr><td>'+(lib?'<input type="checkbox" class="rgck" value="'+h(e.codigo)+'" onchange="rgCuenta()" style="width:22px;height:22px"'+(recien&&e.orden===nuevaOrden?' checked':'')+'>':'')+'</td><td class="xs">'+h(e.tipo)+'<div class="mut">'+h(e.evento)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE'))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
-       '<td class="sm">'+h(e.nombre||(e.directa?'(sin datos)':'—'))+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+'</div>':'')+'</td><td>'+(e.link&&(e.estado==='SIN DATOS'||e.estado==='LISTA')?'<a class="btn sm sec" style="text-decoration:none" target="_blank" href="https://wa.me/?text='+encodeURIComponent('¡Te regalo una invitación para '+e.evento+'! '+(e.directa?'Mostrá este QR en la puerta (no hace falta cargar datos): ':'Abrí el link y completá tus datos: ')+e.link)+'">WhatsApp</a>':'')+'</td></tr>'}).join('')+'</table></div>'
+      return '<tr><td>'+(lib?'<input type="checkbox" class="rgck" value="'+h(e.codigo)+'" onchange="rgCuenta()" style="width:22px;height:22px"'+(recien&&e.orden===nuevaOrden?' checked':'')+'>':'')+'</td><td class="xs">'+h(e.tipo)+'<div class="mut">'+h(e.evento)+'</div>'+(e.creada?'<div class="mut">🕒 Generada '+h(e.creada)+'</div>':'')+rgEnvBtn(e)+'</td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='CON DATOS'?'USADA':'PENDIENTE'))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
+       '<td class="sm">'+h(e.nombre||(e.directa?'(sin datos)':'—'))+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+'</div>':'')+'</td><td>'+(e.link&&(e.estado==='SIN DATOS'||e.estado==='LISTA')?'<a class="btn sm sec" style="text-decoration:none" target="_blank" onclick="rgAuto([\''+h(e.codigo)+'\'])" href="https://wa.me/?text='+encodeURIComponent('¡Te regalo una invitación para '+e.evento+'! '+(e.directa?'Mostrá este QR en la puerta (no hace falta cargar datos): ':'Abrí el link y completá tus datos: ')+e.link)+'">WhatsApp</a>':'')+'</td></tr>'}).join('')+'</table></div>'
    :'<div class="mut">Todavía no regalaste invitaciones.</div>')+'</div>';
   render(html);rgCuenta();
   if(!evs.length)return;
