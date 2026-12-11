@@ -683,7 +683,9 @@ function evSel(onch){
 function evAdmin(){return S.ad.eventos.filter(function(e){return e.id===S.aev})[0]}
 
 function tabPend(){
-  var d=S.ad,html='<h2>Compras a revisar</h2>';
+  var d=S.ad,html='<h2>Compras a revisar</h2>'+
+    '<div class="card"><b>📲 Mandar entradas por WhatsApp</b><div class="mut xs">Si a alguien no le llegó el mail, buscá su compra y mandale las entradas por WhatsApp.</div>'+
+    '<div class="row" style="margin-top:8px"><input id="bqC" placeholder="Nombre, DNI, mail, celular u orden" onkeydown="if(event.key===\'Enter\')buscarCompra()"><button class="btn sm" onclick="buscarCompra()">Buscar</button></div><div id="bqR"></div></div>';
   if(d.cuotaMail!=null) html+='<div class="mut xs">Mails que quedan hoy: <b>'+d.cuotaMail+'</b></div>';
   if(!d.pendientes.length) html+='<div class="card mut">No hay compras pendientes 🙌</div>';
   d.pendientes.forEach(function(o){
@@ -698,7 +700,7 @@ function tabPend(){
   if(d.ultimas.length){
     html+='<h3>Últimas revisadas</h3><div class="card" style="overflow-x:auto"><table><tr><th>Orden</th><th>Nombre</th><th>Tipo</th><th class="n">Total</th><th>Estado</th><th></th></tr>'+
      d.ultimas.map(function(o){return '<tr><td class="xs">'+h(o.orden)+'<div class="mut">'+h(o.fecha)+'</div></td><td>'+h(o.nombre)+'<div class="mut xs">'+h(o.origen==='MANUAL'?'Manual':(o.origen==='MP'?'Mercado Pago'+(o.reviso==='MP'?' · automática':''):'Web'))+(o.rrpp?' · '+h(o.rrpp):'')+'</div></td><td class="sm">'+o.cantidad+' × '+h(o.tipo)+'</td><td class="n">'+money(o.total)+'</td><td><span class="pill p-'+h(o.estado)+'">'+h(o.estado)+'</span></td>'+
-      '<td>'+(o.estado==='APROBADA'&&o.mail?'<button class="btn sm sec" onclick="reenviar(\''+h(o.orden)+'\',this)">Reenviar</button>':'')+'</td></tr>'}).join('')+'</table></div>';
+      '<td>'+(o.estado==='APROBADA'?'<button class="btn sm ok" onclick="waEntradas(\''+h(o.orden)+'\',this)">📲 WhatsApp</button>':'')+(o.estado==='APROBADA'&&o.mail?' <button class="btn sm sec" onclick="reenviar(\''+h(o.orden)+'\',this)">Reenviar mail</button>':'')+'</td></tr>'}).join('')+'</table></div>';
   }
   render(html);
 }
@@ -715,6 +717,28 @@ function rechazar(o,btn){
   call('apiRechazar',S.a,o,$('rm_'+o).value).then(function(){
     $('o_'+o).style.opacity=.5;flash($('om_'+o),'err','Rechazada');S.ad.pendientes=S.ad.pendientes.filter(function(x){return x.orden!==o});pintarTabs();
   }).catch(function(e){btn.disabled=false;flash($('om_'+o),'err',errMsg(e))});
+}
+function buscarCompra(){
+  var q=$('bqC').value.trim();if(q.length<3){$('bqR').innerHTML='<div class="mut xs" style="margin-top:6px">Escribí al menos 3 letras o números.</div>';return}
+  $('bqR').innerHTML='<div style="margin-top:8px"><span class="spin"></span></div>';
+  call('apiBuscarCompras',S.a,q).then(function(L){
+    if(!L.length){$('bqR').innerHTML='<div class="mut sm" style="margin-top:8px">No encontré compras con eso.</div>';return}
+    $('bqR').innerHTML='<div style="overflow-x:auto;margin-top:8px"><table>'+L.map(function(o){return '<tr><td class="sm"><b>'+h(o.nombre)+'</b><div class="mut xs">DNI '+h(o.dni)+' · '+h(o.telefono||'sin celular')+'</div><div class="mut xs">'+h(o.orden)+' · '+h(o.fecha)+' · '+o.cantidad+' × '+h(o.tipo)+' · '+h(o.origen==='MP'?'Mercado Pago':(o.origen==='RRPP'?'RRPP '+(o.rrpp||''):o.origen||''))+'</div></td>'+
+      '<td><button class="btn sm ok" onclick="waEntradas(\''+h(o.orden)+'\',this)">📲 WhatsApp</button>'+(o.mail?' <button class="btn sm sec" onclick="reenviar(\''+h(o.orden)+'\',this)">Reenviar mail</button>':'')+'</td></tr>'}).join('')+'</table></div>';
+  }).catch(function(e){$('bqR').innerHTML='<div class="msg err">'+h(errMsg(e))+'</div>'});
+}
+function waNum(t){var d=String(t||'').replace(/\D/g,'');if(!d)return '';if(d.indexOf('54')===0)return d;d=d.replace(/^0/,'');if(d.length===10)return '549'+d;return d}
+function waEntradas(orden,btn){
+  var w=window.open('about:blank','_blank');var txt0=btn.textContent;btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  call('apiLinksOrden',S.a,orden).then(function(r){
+    var n=r.entradas.length,nom=(r.nombre||'').split(' ')[0];
+    var txt='¡Hola'+(nom?' '+nom:'')+'! Te mandamos '+(n===1?'tu entrada':'tus '+n+' entradas')+' para '+r.evento+' 🎟️\n\n'+
+      (n===1?r.entradas[0].link:'Todas juntas en un link: '+r.todas+'\n\nUna por una (para pasarle a cada uno la suya):\n'+r.entradas.map(function(e,i){return (i+1)+') '+e.tipo+': '+e.link}).join('\n'))+
+      '\n\nMostrá el QR en la puerta. ¡Nos vemos!';
+    var url='https://wa.me/'+waNum(r.telefono)+'?text='+encodeURIComponent(txt);
+    if(w)w.location.href=url;else window.open(url,'_blank');
+    btn.disabled=false;btn.textContent='✔ Abierto en WhatsApp';
+  }).catch(function(e){if(w)w.close();btn.disabled=false;btn.textContent=txt0;alert(errMsg(e))});
 }
 function reenviar(o,btn){btn.disabled=true;call('apiReenviar',S.a,o).then(function(){btn.textContent='Enviado ✔'}).catch(function(e){btn.disabled=false;alert(errMsg(e))})}
 
