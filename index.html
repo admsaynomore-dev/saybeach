@@ -110,6 +110,7 @@ td.n,th.n{text-align:right}
 </header>
 <div id="tabs" class="tabs hide"></div>
 <main id="app" class="wrap"><div class="loading"><span class="spin"></span></div></main>
+<footer id="contacto" class="wrap center" style="padding:22px 16px 110px;font-size:13px;opacity:.8">¿Algún problema o error con tu entrada? Escribinos a <a href="mailto:admsaynomore@gmail.com" style="color:var(--yel);font-weight:700">admsaynomore@gmail.com</a></footer>
 
 <script>
 var P = (function(){var o={};try{new URLSearchParams(location.search).forEach(function(v,k){o[k]=v})}catch(e){}return o})();
@@ -166,6 +167,7 @@ function fileToB64(file){
   if(P.t){ if(store('dh_puerta')){ puerta(P.t); } else { verTicket(P.t); } return; }
   if(P.g) return verGrupo(P.g);
   if(P.c) return verVarios(P.c);
+  if(/^(puerta|admin|duenos)$/.test(P.modo||'')){var ft=document.getElementById('contacto');if(ft)ft.style.display='none'}
   if(P.modo==='puerta') return puerta();
   if(P.modo==='admin') return admin();
   if(P.modo==='duenos') return duenos();
@@ -372,6 +374,12 @@ function buscarMis(){
     }).join('');
   }).catch(function(e){b.disabled=false;b.textContent='Buscar';flash($('mmsg'),'err',errMsg(e))});
 }
+/* botón para mandarse uno mismo las entradas por WhatsApp (por si el mail no llega) */
+function waYoBtn(evento,L){
+  var n=L.length,txt='🎟️ Mis '+(n===1?'entrada':n+' entradas')+' para '+evento+':\n'+(n===1?ticketUrl(L[0].codigo):'Todas juntas: '+BASE+'?c='+L.map(function(e){return e.codigo}).join('.')+'\n'+L.map(function(e,i){return (i+1)+') '+ticketUrl(e.codigo)}).join('\n'))+'\n\nMostrar el QR en la puerta.';
+  return '<a class="btn ok" style="display:block;text-decoration:none;text-align:center;margin:10px 0" target="_blank" href="https://wa.me/?text='+encodeURIComponent(txt)+'">📲 Mandarme '+(n===1?'la entrada':'las entradas')+' a mi WhatsApp</a>'+
+    '<div class="mut xs center" style="margin:-4px 0 10px">Elegí tu propio chat (o el "Mensaje a mí mismo") y mandalo: así la tenés guardada aunque no te llegue el mail.</div>';
+}
 function pagoRetorno(orden,intento){
   intento=intento||0;
   if(!intento) loading();
@@ -381,7 +389,8 @@ function pagoRetorno(orden,intento){
     if(r.estado==='APROBADA'){
       html+='<div style="font-size:46px">🎉</div><h2>¡Pago aprobado!</h2><p>Orden <b>'+h(r.orden)+'</b> · '+r.cantidad+' × '+h(r.tipo)+'</p>'+
         '<p class="sm">Te mandamos las entradas a <b>'+h(r.mail)+'</b>.'+(r.entradas.length?' También las tenés acá:':' También las ves en Mis entradas.')+'</p></div><div class="card">'+
-        r.entradas.map(function(e){return '<div class="list-item row between"><div>'+h(e.nombre)+'</div><a class="btn sm" style="text-decoration:none" href="'+ticketUrl(e.codigo)+'" target="_top">Ver QR</a></div>'}).join('')+'</div>';
+        r.entradas.map(function(e){return '<div class="list-item row between"><div>'+h(e.nombre)+'</div><a class="btn sm" style="text-decoration:none" href="'+ticketUrl(e.codigo)+'" target="_top">Ver QR</a></div>'}).join('')+'</div>'+
+        (r.entradas.length?waYoBtn(r.evento,r.entradas):'');
     } else if(r.estado==='PENDIENTE'){
       html+='<div style="font-size:46px">⏳</div><h2>Confirmando el pago…</h2><p class="sm">Orden <b>'+h(r.orden)+'</b>. Apenas Mercado Pago lo confirme te llegan las entradas por mail.</p>'+
         '<button class="btn sec" onclick="pagoRetorno(\''+h(r.orden)+'\')">Actualizar</button></div>';
@@ -541,6 +550,7 @@ function verTicket(code){
      '<div class="code">'+h(t.codigo)+'</div>'+(t.sinDatos&&t.directa?'<div style="font-weight:800;font-size:18px;margin-top:10px">'+h(t.tipo)+'</div><div class="mut sm">'+h(t.de||'Invitación')+' · no hace falta cargar datos: mostrá este QR en la puerta</div>':'<div style="font-weight:800;font-size:18px;margin-top:10px">'+h(t.nombre)+'</div><div class="mut sm">DNI '+h(t.dni)+' · '+h(t.tipo)+'</div>')+
      '<div style="margin-top:12px"><span class="pill p-'+h(t.estado)+'">'+h(st)+'</span></div>'+(t.recibida?'<div class="mut xs" style="margin-top:8px">Recibida por transferencia</div>':'')+'</div>'+
      '<p class="center xs mut">Tip: sacale captura a esta pantalla por si en la puerta no hay señal.</p>'+
+     (t.estado==='VALIDA'?waYoBtn(t.evento,[t]):'')+
      (t.transferible?'<button class="btn sec" onclick="formTransferir()">↪️ Transferir '+(t.gratis?'invitación':'entrada')+' a otra persona</button>':'')+
      (store('dh_admin')?'<button class="btn sec" onclick="puerta(\''+h(t.codigo)+'\')">Controlar en puerta</button>':'')+
      '<p class="center sm"><a href="'+BASE+'?modo=mis" target="_top">Mis entradas</a></p>');
