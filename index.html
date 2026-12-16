@@ -50,7 +50,7 @@ label{font-size:12px;color:var(--mut);font-weight:600;letter-spacing:.3px;text-t
 .qty b{font-size:20px;min-width:24px;text-align:center}
 .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.4px}
 .p-PENDIENTE{background:#3a2d06;color:var(--yel)}.p-APROBADA,.p-VALIDA{background:#0c3a1e;color:#5ee38f}
-.p-RECHAZADA,.p-ANULADA{background:#3d1214;color:#ff8a8d}.p-USADA{background:#262626;color:#bbb}
+.p-RECHAZADA,.p-ANULADA{background:#3d1214;color:#ff8a8d}.p-DEVUELTA{background:#3a2410;color:#ffb35c}.p-USADA{background:#262626;color:#bbb}
 .total{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:10px 0;border-top:1px dashed #333;margin-top:6px}
 .alias{font-family:monospace;font-size:19px;font-weight:800;color:var(--yel);word-break:break-all}
 .msg{padding:11px 13px;border-radius:10px;margin:10px 0;font-size:14px}
@@ -128,7 +128,9 @@ function kpisSplit(r){var x=r.split;if(!x)return '';
 function tpSplit(r,t,k){var p=r.split&&r.split.porTipo&&r.split.porTipo[t.id];return p?p[k]:0}
 function kpisMP(r){var m=r.mp;if(!m)return '';var pct=String(m.mpPct).replace('.',',');
   return '<div class="kpi"><span class="mut xs">COMISIÓN MERCADO PAGO</span><b style="color:var(--bad)">−'+moneyC(m.mpComision)+'</b><span class="mut xs">'+pct+'% de '+money(m.mpBruto)+' cobrado por MP</span></div>'+
-   '<div class="kpi"><span class="mut xs">NETO (LO QUE RECIBÍS)</span><b style="color:var(--ok)">'+moneyC(m.neto)+'</b><span class="mut xs">recaudado menos comisión MP</span></div>'}
+   '<div class="kpi"><span class="mut xs">NETO (LO QUE RECIBÍS)</span><b style="color:var(--ok)">'+moneyC(m.neto)+'</b><span class="mut xs">recaudado menos comisión MP</span></div>'+kpiDevol(r)}
+function kpiDevol(r){var d=r.devol;if(!d||!d.compras)return '';
+  return '<div class="kpi"><span class="mut xs">↩️ DEVOLUCIONES</span><b style="color:#ffb35c">'+money(d.plata)+'</b><span class="mut xs">'+d.compras+(d.compras===1?' compra':' compras')+' · '+d.entradas+(d.entradas===1?' entrada anulada':' entradas anuladas')+' · ya descontado de lo recaudado</span><div class="mut xs" style="margin-top:4px">'+h(d.nombres.join(', '))+'</div></div>'}
 var API=window.SB_API||'';
 function call(fn){var args=[].slice.call(arguments,1);
   if(!API&&window.google&&google.script&&google.script.run) return new Promise(function(res,rej){google.script.run.withSuccessHandler(res).withFailureHandler(function(e){rej(e)})[fn].apply(null,args)});
@@ -709,7 +711,7 @@ function tabPend(){
   });
   if(d.ultimas.length){
     html+='<h3>Últimas revisadas</h3><div class="card" style="overflow-x:auto"><table><tr><th>Orden</th><th>Nombre</th><th>Tipo</th><th class="n">Total</th><th>Estado</th><th></th></tr>'+
-     d.ultimas.map(function(o){return '<tr><td class="xs">'+h(o.orden)+'<div class="mut">'+h(o.fecha)+'</div></td><td>'+h(o.nombre)+'<div class="mut xs">'+h(o.origen==='MANUAL'?'Manual':(o.origen==='MP'?'Mercado Pago'+(o.reviso==='MP'?' · automática':''):'Web'))+(o.rrpp?' · '+h(o.rrpp):'')+'</div></td><td class="sm">'+o.cantidad+' × '+h(o.tipo)+'</td><td class="n">'+money(o.total)+'</td><td><span class="pill p-'+h(o.estado)+'">'+h(o.estado)+'</span></td>'+
+     d.ultimas.map(function(o){return '<tr><td class="xs">'+h(o.orden)+'<div class="mut">'+h(o.fecha)+'</div></td><td>'+h(o.nombre)+'<div class="mut xs">'+h(o.origen==='MANUAL'?'Manual':(o.origen==='MP'?'Mercado Pago'+(o.reviso==='MP'?' · automática':''):'Web'))+(o.rrpp?' · '+h(o.rrpp):'')+'</div></td><td class="sm">'+o.cantidad+' × '+h(o.tipo)+'</td><td class="n">'+money(o.total)+'</td><td><span class="pill p-'+h(o.estado)+'">'+h(o.estado)+'</span>'+(o.motivo&&o.estado!=='APROBADA'?'<div class="mut xs">'+h(o.motivo)+'</div>':'')+'</td>'+
       '<td>'+(o.estado==='APROBADA'?'<button class="btn sm ok" onclick="waEntradas(\''+h(o.orden)+'\',this)">📲 WhatsApp</button>':'')+(o.estado==='APROBADA'&&o.mail?' <button class="btn sm sec" onclick="reenviar(\''+h(o.orden)+'\',this)">Reenviar mail</button>':'')+'</td></tr>'}).join('')+'</table></div>';
   }
   render(html);
