@@ -915,12 +915,12 @@ function asigForm(i){
 }
 function rrDet(i){$('rr_'+i).innerHTML='<div class="loading" style="padding:10px"><span class="spin"></span></div>';
   call('apiRrppDetalle',S.a,S.ad.rrpp[i].codigo).then(function(d){pintarRrDet(i,d)}).catch(function(e){flash($('rr_'+i),'err',errMsg(e))})}
-function txtLinksTipo(titulo,libres){
+function txtLinksTipo(titulo,libres,off){off=off||0;
   var grupos=[],idx={};
   libres.forEach(function(e){var k=e.tipo+'|'+(e.gratis?1:0)+'|'+(e.directa?1:0);if(idx[k]===undefined){idx[k]=grupos.length;grupos.push({tipo:e.tipo,gratis:e.gratis,directa:e.directa,L:[]})}grupos[idx[k]].L.push(e)});
   return titulo+grupos.map(function(g){
     var vip=/vip/i.test(g.tipo),mesa=/mesa/i.test(g.tipo),ic=vip?'⭐':(mesa?'🍾':'🎟️'),nom=String(g.tipo).toUpperCase(),cl=(g.gratis?'invitación':'paga')+(g.directa?' directa':'');
-    return '\n\n'+ic+' *'+nom+' · '+cl.toUpperCase()+'* ('+g.L.length+')\n'+g.L.map(function(e,j){return (j+1)+') '+ic+' '+nom+' ('+cl+'): '+e.link}).join('\n');
+    return '\n\n'+ic+' *'+nom+' · '+cl.toUpperCase()+'* ('+g.L.length+')\n'+g.L.map(function(e,j){return (j+1+off)+') '+ic+' '+nom+' ('+cl+'): '+e.link}).join('\n');
   }).join('');
 }
 function pasarDirectas(i,btn){var r=S.ad.rrpp[i];if(!confirm('¿Pasar las entradas de '+(r.nombre||r.codigo)+' a directas? Los links siguen siendo los mismos, pero ya no piden datos: cada link es el QR para entrar.'))return;
@@ -938,8 +938,7 @@ function pintarRrDet(i,d,recien){
     html+='<div style="margin-bottom:12px"><b>'+h(L[0].evento)+'</b><div class="mut xs">'+L.length+' asignadas · '+(cnt('LISTA')?cnt('LISTA')+' directas listas · ':'')+cnt('SIN DATOS')+' sin activar · '+cnt('CON DATOS')+' con datos · <b>'+cnt('ENTRÓ')+' entraron</b></div>'+
      tandasRr(i,k,L,r,recien)+
      (cnt('SIN DATOS')?'<div style="margin:6px 0"><button class="btn sm sec" onclick="pasarDirectas('+i+',this)">⚡ Pasar todas a directas (solo QR, sin cargar datos)</button></div>':'')+
-     (libres.length?'<div class="mut xs" style="margin-top:8px">Todas juntas (de todas las tandas):</div><div class="row wrapf" style="margin:6px 0"><button class="btn sm sec" id="cp_'+i+'_'+k+'">Copiar todos los links sin usar ('+libres.length+')</button>'+
-      (r.telefono?'<a class="btn sm ok" style="text-decoration:none" target="_blank" href="https://wa.me/54'+String(r.telefono).replace(/\D/g,'').replace(/^54/,'')+'?text='+encodeURIComponent(txt)+'">Mandar todas al RRPP ('+libres.length+')</a>':'')+'</div>':'')+
+     (libres.length?'<div class="mut xs" style="margin-top:8px">Todas juntas (de todas las tandas, '+libres.length+' sin usar):</div>'+partesRr(r,'Entradas para '+L[0].evento+(libres.some(function(e){return e.directa})?' (las directas no piden datos: el link es el QR para la puerta)':''),libres,'rrtxt_'+i+'_'+k):'')+
      '<div style="overflow-x:auto;max-height:320px;overflow-y:auto"><table><tr><th>Entrada</th><th>Estado</th><th>Persona</th><th></th></tr>'+L.map(function(e){
        return '<tr><td class="xs">'+h(e.tipo)+'<div class="mut">'+(e.gratis?'Invitación':'Paga')+' · '+h(e.codigo)+'</div></td><td><span class="pill p-'+(e.estado==='ENTRÓ'?'APROBADA':(e.estado==='ANULADA'?'RECHAZADA':(e.estado==='CON DATOS'||e.estado==='LISTA'?'USADA':'PENDIENTE')))+'">'+h(e.estado==='LISTA'?'DIRECTA · LISTA':e.estado)+'</span></td>'+
         '<td class="sm">'+h(e.nombre||'—')+(e.dni?'<div class="mut xs">DNI '+h(e.dni)+(e.ingreso?' · '+h(e.ingreso):'')+'</div>':'')+'</td><td>'+(e.link?'<button class="btn sm sec" onclick="copy(\''+h(e.link)+'\',this)">Link</button>':'<span class="mut xs">transferida</span>')+'</td></tr>'}).join('')+'</table></div></div>';
@@ -949,6 +948,20 @@ function pintarRrDet(i,d,recien){
 }
 /** RRPP: una fila por tanda (cada vez que se asignaron entradas) para mandar solo esa tanda */
 function waRr(r){var t=String(r.telefono||'').replace(/\D/g,'').replace(/^54/,'');return t?'https://wa.me/54'+t:'https://wa.me/'}
+/* WhatsApp deja de marcar como link los que pasan de ~50 en un mismo mensaje (unos 4.000 caracteres):
+   se manda en partes de 30 links, cada una con su botón */
+var RR_PARTE=30;
+function partesRr(r,titulo,libres,key){
+  var n=libres.length,np=Math.ceil(n/RR_PARTE),out='';
+  for(var p=0;p<np;p++){
+    var a=p*RR_PARTE,b=Math.min(n,a+RR_PARTE),sub=libres.slice(a,b);
+    var txt=txtLinksTipo(titulo+(np>1?' — parte '+(p+1)+' de '+np+' (de la '+(a+1)+' a la '+b+')':'')+':',sub,a);
+    S[key+'_'+p]=txt;
+    out+='<div class="row wrapf" style="margin-top:6px"><a class="btn sm ok" style="text-decoration:none" target="_blank" href="'+waRr(r)+'?text='+encodeURIComponent(txt)+'">📲 Mandar '+(np>1?'de la '+(a+1)+' a la '+b:'estas '+n)+' al RRPP</a>'+
+      '<button class="btn sm sec" onclick="copy(S[\''+key+'_'+p+'\'],this)">Copiar '+(np>1?(a+1)+'–'+b:n+' links')+'</button></div>';
+  }
+  return (np>1?'<div class="mut xs" style="margin-top:6px">Van en '+np+' mensajes de hasta '+RR_PARTE+' links (WhatsApp deja de mostrar como link los que pasan de ~50 en un solo mensaje). Mandá cada parte por separado.</div>':'')+out;
+}
 function tandasRr(i,k,L,r,recien){
   var g={},ord=[];
   L.forEach(function(e){if(!g[e.orden]){g[e.orden]={L:[],tipo:e.tipo,gratis:e.gratis,directa:e.directa,creada:e.creada,grupo:e.grupo,evento:e.evento};ord.push(e.orden)}g[e.orden].L.push(e)});
@@ -961,11 +974,8 @@ function tandasRr(i,k,L,r,recien){
      '<div class="sm"><b>'+n+' × '+h(x.tipo)+'</b> · '+cl+(nueva?' <span class="pill p-PENDIENTE">RECIÉN GENERADA</span>':'')+'</div>'+
      '<div class="mut xs">'+(x.creada?'Generada '+h(x.creada)+' · ':'')+libres.length+' sin usar'+(n-libres.length?' · '+(n-libres.length)+' ya usadas/activadas':'')+'</div>';
     if(libres.length){
-      var key='rrtd_'+i+'_'+k+'_'+j,txt=txtLinksTipo('Entradas para '+x.evento+' ('+libres.length+')'+(x.directa?' · directas: el link es el QR para la puerta, no hace falta cargar datos':'')+':',libres);
-      S[key]=txt;
-      html+='<div class="row wrapf" style="margin-top:6px"><a class="btn sm ok" style="text-decoration:none" target="_blank" href="'+waRr(r)+'?text='+encodeURIComponent(txt)+'">📲 Mandar estas '+libres.length+' al RRPP</a>'+
-       '<button class="btn sm sec" onclick="copy(S[\''+key+'\'],this)">Copiar '+libres.length+' links</button>'+
-       (x.grupo&&n>1?'<button class="btn sm sec" onclick="copy(\''+h(x.grupo)+'\',this)">Copiar 1 link con todas</button>':'')+'</div>';
+      html+=partesRr(r,'Entradas para '+x.evento+(x.directa?' · directas: el link es el QR para la puerta, no hace falta cargar datos':''),libres,'rrtd_'+i+'_'+k+'_'+j)+
+       (x.grupo&&n>1?'<div class="row wrapf" style="margin-top:4px"><button class="btn sm sec" onclick="copy(\''+h(x.grupo)+'\',this)">Copiar 1 link con todas</button></div>':'');
     } else html+='<div class="mut xs" style="margin-top:4px">Ya se usaron todas.</div>';
     return html+'</div>'}).join('')+'</div>';
 }
