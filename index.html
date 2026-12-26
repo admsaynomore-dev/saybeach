@@ -279,14 +279,14 @@ function formCompra(){
    '<h3>1 · Tus datos (titular)</h3><div class="card">'+
    '<div class="mut xs" style="margin-bottom:4px">Todos los datos son obligatorios, salvo la fecha de nacimiento.</div>'+
    '<label>Nombre y apellido *</label><input id="f_nombre" autocomplete="name">'+
-   '<label>DNI *</label><input id="f_dni" inputmode="numeric" maxlength="9">'+
+   '<label>DNI *</label><input id="f_dni" inputmode="numeric" maxlength="15">'+
    '<label>Mail * (ahí te llegan las entradas)</label><input id="f_mail" type="email" autocomplete="email">'+
    '<label>Celular * (con característica, ej: 342 5123456)</label><input id="f_tel" inputmode="tel" autocomplete="tel">'+
    '<label>Fecha de nacimiento (opcional)</label><input id="f_nac" type="date" max="'+new Date().toISOString().slice(0,10)+'">'+
    '</div>';
   if(n>1){
     html+='<h3>2 · Datos de cada asistente</h3><div class="card"><div class="mut sm" style="margin-bottom:8px">La entrada 1 es la tuya. Cada entrada es nominal: completá nombre y DNI de cada persona.</div>';
-    for(var i=1;i<n;i++) html+='<div class="mut xs" style="font-weight:800;margin-top:6px">ENTRADA '+(i+1)+'</div><div class="grid2"><input id="a_n'+i+'" placeholder="Nombre y apellido"><input id="a_d'+i+'" placeholder="DNI" inputmode="numeric" maxlength="9"></div><label class="xs" style="margin-top:4px">Nacimiento (opcional)</label><input id="a_b'+i+'" type="date">';
+    for(var i=1;i<n;i++) html+='<div class="mut xs" style="font-weight:800;margin-top:6px">ENTRADA '+(i+1)+'</div><div class="grid2"><input id="a_n'+i+'" placeholder="Nombre y apellido"><input id="a_d'+i+'" placeholder="DNI" inputmode="numeric" maxlength="15"></div><label class="xs" style="margin-top:4px">Nacimiento (opcional)</label><input id="a_b'+i+'" type="date">';
     html+='</div>';
   }
   var paso=n>1?3:2;
@@ -409,7 +409,7 @@ function formActivar(t){
   render('<div class="card center" style="margin-top:16px"><div class="mut xs">'+(t.gratis?'INVITACIÓN':'ENTRADA')+'</div><div style="font-weight:800;font-size:19px">'+h(t.evento)+'</div>'+
    '<div class="mut sm">'+h(t.fecha)+(t.hora?' · '+h(t.hora)+' hs':'')+(t.lugar?' · '+h(t.lugar):'')+' · '+h(t.tipo)+'</div></div>'+
    '<h3>Completá tus datos para activar tu '+(t.gratis?'invitación':'entrada')+'</h3><div class="card"><div class="mut xs" style="margin-bottom:4px">Todos los datos son obligatorios, salvo la fecha de nacimiento. La entrada queda a tu nombre y te llega el QR al mail.</div>'+
-   '<label>Nombre y apellido *</label><input id="v_n" autocomplete="name"><label>DNI *</label><input id="v_d" inputmode="numeric" maxlength="9">'+
+   '<label>Nombre y apellido *</label><input id="v_n" autocomplete="name"><label>DNI *</label><input id="v_d" inputmode="numeric" maxlength="15">'+
    '<label>Mail *</label><input id="v_m" type="email" autocomplete="email"><label>Celular * (con característica)</label><input id="v_t" inputmode="tel" autocomplete="tel">'+
    '<label>Fecha de nacimiento (opcional)</label><input id="v_b" type="date" max="'+new Date().toISOString().slice(0,10)+'">'+
    '<div id="vmsg"></div><button class="btn" id="bAct">Activar mi entrada</button></div>');
@@ -429,10 +429,10 @@ function formTransferir(){
   render('<p><a href="#" onclick="verTicket(\''+h(t.codigo)+'\');return false">← Volver a la entrada</a></p>'+
    '<h2>Transferir '+(t.gratis?'invitación':'entrada')+'</h2><div class="card sm"><b>'+h(t.evento)+'</b> · '+h(t.tipo)+'<div class="mut">Hoy está a nombre de '+h(t.nombre)+' (DNI '+h(t.dni)+')</div></div>'+
    '<div class="msg info">Al transferirla, <b>tu QR deja de servir</b> y a la otra persona le llega uno nuevo a su mail. No se puede deshacer.</div>'+
-   '<div class="card"><label>Tu DNI (para confirmar que sos vos) *</label><input id="tr_a" inputmode="numeric" maxlength="9">'+
+   '<div class="card"><label>Tu DNI (para confirmar que sos vos) *</label><input id="tr_a" inputmode="numeric" maxlength="15">'+
    '<div class="mut xs" style="margin-bottom:6px">El DNI de la entrada o el del titular de la compra.</div></div>'+
    '<h3>Datos de quien la recibe</h3><div class="card">'+
-   '<label>Nombre y apellido *</label><input id="tr_n" autocomplete="off"><label>DNI *</label><input id="tr_d" inputmode="numeric" maxlength="9">'+
+   '<label>Nombre y apellido *</label><input id="tr_n" autocomplete="off"><label>DNI *</label><input id="tr_d" inputmode="numeric" maxlength="15">'+
    '<label>Mail * (ahí le llega el QR)</label><input id="tr_m" type="email" autocomplete="off"><label>Celular * (con característica)</label><input id="tr_t" inputmode="tel" autocomplete="off">'+
    '<label>Fecha de nacimiento (opcional)</label><input id="tr_b" type="date" max="'+new Date().toISOString().slice(0,10)+'">'+
    '<div id="trmsg"></div><button class="btn" id="bTr">Transferir</button></div>');
@@ -637,7 +637,7 @@ function pintarRes(r){
     var datos=(r.gratis?'<div style="font-weight:900;letter-spacing:2px">🎁 INVITACIÓN</div>':'')+(r.recibida?'<div class="xs">↪️ recibida por transferencia</div>':'')+'<div class="who">'+h(r.nombre||(r.directa?'Invitación directa (sin datos)':'(sin datos)'))+'</div><div>DNI <b>'+h(r.dni||'—')+'</b> · '+h(r.tipo)+'</div><div class="sm mut">'+h(r.evento)+(r.rrpp?' · RRPP '+h(r.rrpp):'')+'</div>';
     if(r.estado==='VALIDA'&&!otroEv&&r.sinDatos&&!r.directa) html='<div class="res ok"><div class="big">✔ VÁLIDA</div>'+datos+
       '<div class="sm" style="margin-top:8px">Entrada de RRPP sin datos: cargá los de la persona.</div>'+
-      '<input id="pn" placeholder="Nombre y apellido" style="margin-top:8px"><input id="pd" placeholder="DNI" inputmode="numeric" maxlength="9" style="margin-top:6px"><input id="pt" placeholder="Celular (opcional)" inputmode="tel" style="margin-top:6px">'+
+      '<input id="pn" placeholder="Nombre y apellido" style="margin-top:8px"><input id="pd" placeholder="DNI" inputmode="numeric" maxlength="15" style="margin-top:6px"><input id="pt" placeholder="Celular (opcional)" inputmode="tel" style="margin-top:6px">'+
       '<button class="btn" style="margin-top:12px;background:#fff;color:#0e4d27;font-size:18px" onclick="ingresar(\''+h(r.codigo)+'\',this,1)">REGISTRAR Y DAR INGRESO</button></div>';
     else if(r.estado==='VALIDA'&&!otroEv) html='<div class="res ok"><div class="big">✔ VÁLIDA</div>'+datos+'<button class="btn" style="margin-top:14px;background:#fff;color:#0e4d27;font-size:18px" onclick="ingresar(\''+h(r.codigo)+'\',this)">DAR INGRESO</button></div>';
     else if(r.estado==='USADA') html='<div class="res '+(r.recienIngresada?'ok':'bad')+'"><div class="big">'+(r.recienIngresada?'✔ ADENTRO':'✖ YA INGRESÓ')+'</div>'+datos+(r.recienIngresada?'':'<div style="margin-top:8px">Entró: <b>'+h(r.ingreso)+'</b> · controló '+h(r.controlo)+'</div>')+'</div>';
