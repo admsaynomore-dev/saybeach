@@ -597,15 +597,17 @@ function puerta(codigoInicial){
 }
 function evPuerta(){return S.pevs.filter(function(e){return e.id===S.pev})[0]||{}}
 function pintarPuerta(){
+  camStop();
   var ev=evPuerta();
   render('<div class="card"><label>Evento</label><select id="pev" onchange="S.pev=this.value;store(\'dh_pev\',S.pev);pintarPuerta()">'+
     S.pevs.map(function(e){return '<option value="'+h(e.id)+'"'+(e.id===S.pev?' selected':'')+'>'+h(e.nombre)+' · '+h(e.fecha)+'</option>'}).join('')+'</select>'+
     '<div class="row between"><div><div class="mut xs">ADENTRO</div><div class="counter"><span id="cAd">'+(ev.adentro||0)+'</span><span class="mut" style="font-size:24px"> / <span id="cTot">'+(ev.total||0)+'</span></span></div></div>'+
     '<button class="btn sm sec" onclick="puerta()">↻</button></div></div>'+
     '<div id="pres"></div>'+
-    '<label class="btn" id="bScan" style="display:block;text-align:center">📷 Escanear QR<input id="qrFoto" type="file" accept="image/*" capture="environment" style="display:none" onchange="leerFoto(this)"></label>'+
-    '<div class="mut xs center" style="margin-top:6px">Se abre la cámara: sacale una foto al QR y se lee solo.</div>'+
-    '<div id="reader" style="display:none"></div>'+
+    '<button class="btn" id="bScan" style="display:block;width:100%;text-align:center" onclick="camToggle()">📷 Escanear QR</button>'+
+    '<div id="reader" style="display:none;margin-top:10px;border-radius:12px;overflow:hidden"></div>'+
+    '<div class="mut xs center" style="margin-top:6px" id="camTip">Se abre la cámara: apuntá al QR y se lee solo.</div>'+
+    '<div class="center" style="margin-top:4px"><label class="xs mut" style="text-decoration:underline;cursor:pointer">¿No anda la cámara? Sacar foto<input id="qrFoto" type="file" accept="image/*" capture="environment" style="display:none" onchange="leerFoto(this)"></label></div>'+
     '<div class="card"><label>Buscar por DNI, nombre o código</label><div class="row"><input id="pq" placeholder="Ej: 35123456" style="margin:0" onkeydown="if(event.key===\'Enter\')buscarPuerta()"><button class="btn sm" onclick="buscarPuerta()">Buscar</button></div><div id="pbus"></div></div>'+
     '<p class="center xs mut">Si la cámara no abre: escaneá el QR con la cámara del celular y abrí el link, o buscá por DNI.<br><a href="#" onclick="salir(\'dh_puerta\');return false">Cerrar sesión</a></p>');
 }
@@ -622,7 +624,31 @@ function leerFoto(inp){
     flash($('pres'),'err','No se pudo leer el QR. Sacá la foto más cerca y derecha, o buscá por DNI.');
   });
 }
-function escanear(){$('qrFoto').click()}
+/* escaneo en vivo con la cámara (html5-qrcode) */
+function camStop(){
+  var q=S.qrc;S.qrc=null;S.camOn=false;
+  var r=$('reader'),b=$('bScan');if(r)r.style.display='none';if(b)b.textContent='📷 Escanear QR';
+  if(q){try{q.stop().then(function(){try{q.clear()}catch(e){}}).catch(function(){})}catch(e){}}
+}
+function camToggle(){if(S.camOn)return camStop();escanear()}
+function escanear(){
+  if(S.camOn||!$('reader'))return;
+  S.camOn=true;var r=$('reader'),b=$('bScan');r.style.display='block';b.textContent='✖ Cerrar cámara';
+  if($('pres'))$('pres').innerHTML='';
+  cargarLib().then(function(){
+    if(!S.camOn)return;
+    var q=new Html5Qrcode('reader');S.qrc=q;
+    return q.start({facingMode:'environment'},{fps:10,qrbox:function(w,hh){var m=Math.floor(Math.min(w,hh)*0.7);return {width:m,height:m}}},function(txt){
+      if(!S.camOn)return;
+      camStop();
+      try{if(navigator.vibrate)navigator.vibrate(120)}catch(e){}
+      consultar(txt);
+    },function(){});
+  }).catch(function(e){
+    camStop();
+    flash($('pres'),'err','No se pudo abrir la cámara'+(e&&/ermi/i.test(String(e))?' (falta dar permiso a la cámara)':'')+'. Usá "Sacar foto" o buscá por DNI.');
+  });
+}
 function consultar(code){
   if(!$('pres')) return;
   $('pres').innerHTML='<div class="loading" style="padding:20px"><span class="spin"></span></div>';
