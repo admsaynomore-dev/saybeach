@@ -710,7 +710,7 @@ function admin(){
   loading();
   call('apiAdmin',a).then(function(d){
     S.ad=d;S.tab=S.tab||'pend';
-    if(!S.aev){var act=d.eventos.filter(function(e){return e.estado==='ACTIVO'});S.aev=(act[0]||d.eventos[0]||{}).id}
+    if(!S.aev||!d.eventos.some(function(e){return e.id===S.aev}))S.aev=evDefault(d.eventos);
     pintarTabs();pintarTab();
   }).catch(function(e){if(!authFail(e,'dh_admin',admin))render('<div class="msg err">'+h(errMsg(e))+'</div>')});
 }
@@ -720,8 +720,18 @@ function pintarTabs(){
     '<button onclick="admin()">↻</button><button onclick="salir(\'dh_admin\')">Salir</button>';
 }
 function pintarTab(){({pend:tabPend,res:tabRes,ev:tabEv,emit:tabEmit,bus:tabBus,rrpp:tabRrpp,cli:tabCli,links:tabLinks})[S.tab]()}
+function evKey(e){var p=String(e.fecha||'').split('/');return p.length==3?p[2]+p[1]+p[0]:''}
+function evOrden(l){return l.slice().sort(function(a,b){var x=evKey(a),y=evKey(b);return x<y?1:x>y?-1:0})}
+function evDefault(l){var act=l.filter(function(e){return e.estado==='ACTIVO'});return (act[0]||evOrden(l)[0]||{}).id}
+function evEtq(e){return e.estado==='ACTIVO'?'🟢 A LA VENTA':e.estado==='FINALIZADO'?'terminada':String(e.estado||'').toLowerCase()}
+function evOpts(l,cur){return evOrden(l).map(function(e){return '<option value="'+h(e.id)+'"'+(e.id===cur?' selected':'')+'>'+h(e.nombre)+' · '+h(e.fecha)+' — '+h(evEtq(e))+'</option>'}).join('')}
+function evPick(l,cur,onch){var ev=l.filter(function(e){return e.id===cur})[0]||{};
+  return '<div class="card" style="padding:10px 12px;margin:8px 0 12px"><div class="mut xs" style="margin-bottom:6px">📅 ELEGÍ LA FIESTA PARA VER SUS DATOS'+(l.length>1?' · hay '+l.length+' fiestas cargadas':'')+'</div>'+
+   '<select onchange="'+onch+'">'+evOpts(l,cur)+'</select>'+
+   (ev.estado&&ev.estado!=='ACTIVO'?'<div class="mut xs" style="margin-top:6px">Estás viendo una fiesta que ya no está a la venta: los datos quedan guardados tal cual cerraron.</div>':'')+'</div>'}
 function evSel(onch){
-  return '<select onchange="S.aev=this.value;'+(onch||'pintarTab()')+'">'+S.ad.eventos.map(function(e){return '<option value="'+h(e.id)+'"'+(e.id===S.aev?' selected':'')+'>'+h(e.nombre)+' · '+h(e.fecha)+' ('+h(e.estado)+')</option>'}).join('')+'</select>';
+  if(!onch) return evPick(S.ad.eventos,S.aev,'S.aev=this.value;pintarTab()');
+  return '<select onchange="S.aev=this.value;'+onch+'">'+evOpts(S.ad.eventos,S.aev)+'</select>';
 }
 function evAdmin(){return S.ad.eventos.filter(function(e){return e.id===S.aev})[0]}
 
@@ -1025,7 +1035,7 @@ function duenos(silent){
   if(!silent) loading();
   call('apiDueno',a).then(function(d){
     S.du=d;S.duKeep=!!silent;
-    if(!S.dev||!d.eventos.some(function(e){return e.id===S.dev})){var act=d.eventos.filter(function(e){return e.estado==='ACTIVO'});S.dev=(act[0]||d.eventos[0]||{}).id}
+    if(!S.dev||!d.eventos.some(function(e){return e.id===S.dev}))S.dev=evDefault(d.eventos);
     pintarDueno();
     clearTimeout(S.duT);S.duT=setTimeout(function(){duenos(true)},60000);
   }).catch(function(e){if(!authFail(e,'dh_dueno',duenos)&&!silent)render('<div class="msg err">'+h(errMsg(e))+'</div>')});
@@ -1043,7 +1053,7 @@ function pintarDueno(){
     '<div class="mut xs" style="margin:4px 0 10px">'+h(d.usuario)+' · actualizado '+h(d.ahora)+' · se actualiza solo cada 1 minuto</div>';
   if(!ev){render(top+'<div class="card mut">Todavía no hay eventos.</div>');return}
   var r=ev.resumen,cap=r.capacidad,pct=cap?Math.round(r.entradas/cap*100):null;
-  var html=top+'<select onchange="S.dev=this.value;pintarDueno()">'+d.eventos.map(function(e){return '<option value="'+h(e.id)+'"'+(e.id===S.dev?' selected':'')+'>'+h(e.nombre)+' · '+h(e.fecha)+' ('+h(e.estado)+')</option>'}).join('')+'</select>'+
+  var html=top+evPick(d.eventos,S.dev,'S.dev=this.value;pintarDueno()')+
     '<div class="mut sm" style="margin:6px 0 12px">'+h(ev.fecha)+' · '+h(ev.hora)+' · '+h(ev.lugar)+'</div>'+
     '<div class="kpis">'+
     '<div class="kpi"><span class="mut xs">RECAUDADO</span><b>'+money(r.recaudado)+'</b></div>'+kpisMP(r)+
