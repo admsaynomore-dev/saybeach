@@ -128,7 +128,12 @@ function kpisSplit(r){var x=r.split;if(!x)return '';
 function tpSplit(r,t,k){var p=r.split&&r.split.porTipo&&r.split.porTipo[t.id];return p?p[k]:0}
 function kpisMP(r){var m=r.mp;if(!m)return '';var pct=String(m.mpPct).replace('.',',');
   return '<div class="kpi"><span class="mut xs">COMISIÓN MERCADO PAGO</span><b style="color:var(--bad)">−'+moneyC(m.mpComision)+'</b><span class="mut xs">'+pct+'% de '+money(m.mpBruto)+' cobrado por MP</span></div>'+
-   '<div class="kpi"><span class="mut xs">NETO (LO QUE RECIBÍS)</span><b style="color:var(--ok)">'+moneyC(m.neto)+'</b><span class="mut xs">recaudado menos comisión MP</span></div>'+kpiDevol(r)}
+   kpiRet(m)+kpiDevol(r)}
+/* Retención de Ingresos Brutos de Santa Fe que Mercado Pago descuenta en cada cobro (5% del cobrado por MP; pago a cuenta de IIBB) */
+var RET_IIBB_PCT=5;
+function kpiRet(m){var p=m.retPct!=null?m.retPct:RET_IIBB_PCT,ret=Math.round(m.mpBruto*p)/100,cta=m.neto-ret;
+  return '<div class="kpi"><span class="mut xs">RETENCIÓN IIBB SANTA FE</span><b style="color:var(--bad)">−'+moneyC(ret)+'</b><span class="mut xs">'+String(p).replace('.',',')+'% de '+money(m.mpBruto)+' cobrado por MP · pago a cuenta de IIBB</span></div>'+
+   '<div class="kpi"><span class="mut xs">NETO EN LA CUENTA</span><b style="color:var(--ok)">'+moneyC(cta)+'</b><span class="mut xs">recaudado menos comisión MP y retención IIBB (antes de la retención: '+moneyC(m.neto)+')</span></div>'}
 function kpiDevol(r){var d=r.devol;if(!d||!d.compras)return '';
   return '<div class="kpi"><span class="mut xs">↩️ DEVOLUCIONES</span><b style="color:#ffb35c">'+money(d.plata)+'</b><span class="mut xs">'+d.compras+(d.compras===1?' compra':' compras')+' · '+d.entradas+(d.entradas===1?' entrada anulada':' entradas anuladas')+' · ya descontado de lo recaudado</span><div class="mut xs" style="margin-top:4px">'+h(d.nombres.join(', '))+'</div></div>'}
 var API=window.SB_API||'';
